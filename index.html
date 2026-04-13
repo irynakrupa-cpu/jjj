@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SugarSwipe - Dessert Dating</title>
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(45deg, #ff6b6b, #be93c5);
+            --action-gradient: linear-gradient(to right, #7b4397, #dc2430);
+            --shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Roboto, sans-serif; }
+
+        body {
+            background: var(--primary-gradient);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* --- SWIPE UI --- */
+        #swipe-screen {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            height: 90vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: filter 0.3s ease;
+        }
+
+        .card-stack {
+            position: relative;
+            width: 90%;
+            height: 70%;
+            margin-top: 20px;
+        }
+
+        .card {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 20px;
+            overflow: hidden;
+            background: white;
+            box-shadow: var(--shadow);
+            cursor: grab;
+            transition: transform 0.4s ease, opacity 0.4s ease;
+            user-select: none;
+        }
+
+        .card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            margin-top: 30px;
+        }
+
+        .btn {
+            background: white;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.2s;
+        }
+
+        .btn:active { transform: scale(0.9); }
+
+        .btn-cross { width: 60px; height: 60px; color: #ff4444; font-size: 24px; }
+        .btn-heart { width: 60px; height: 60px; color: #2ecc71; font-size: 24px; }
+        .btn-star { width: 50px; height: 50px; color: #3498db; font-size: 20px; }
+
+        /* --- SHOPPING LIST (OVERLAY) --- */
+        #shopping-list {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            width: 90%;
+            max-width: 400px;
+            height: 80vh;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 25px;
+            display: none;
+            flex-direction: column;
+            z-index: 100;
+            padding: 20px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            overflow-y: auto;
+            padding-bottom: 80px;
+        }
+
+        .product-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            text-align: center;
+            padding-bottom: 10px;
+        }
+
+        .product-card img { width: 100%; height: 120px; object-fit: cover; }
+        .product-card h4 { font-size: 14px; margin: 5px 0; color: #333; }
+        .product-card p { color: #ff6b6b; font-weight: bold; }
+
+        .btn-insights {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--action-gradient);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 10px 20px rgba(220, 36, 48, 0.3);
+        }
+
+        /* --- ANIMATIONS --- */
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); }
+            100% { transform: scale(1); }
+        }
+
+        .heart-pulse { animation: pulse 0.4s ease; }
+
+        .flash-red {
+            animation: red-flash 0.4s;
+        }
+
+        @keyframes red-flash {
+            0% { background: var(--primary-gradient); }
+            50% { background: #ff4444; }
+            100% { background: var(--primary-gradient); }
+        }
+
+        /* Final Confirmation Styles */
+        #confirmation-overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            background: rgba(255,255,255,0.8);
+            z-index: 200;
+        }
+
+        .box {
+            width: 150px;
+            height: 150px;
+            background: #ff85a2;
+            border-radius: 15px;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transform: scale(0);
+        }
+
+        .checkmark {
+            font-size: 80px;
+            color: #2ecc71;
+            display: none;
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            top: -10px;
+        }
+
+    </style>
+</head>
+<body id="body">
+
+    <div id="swipe-screen">
+        <div class="card-stack" id="stack">
+            </div>
+
+        <div class="controls">
+            <button class="btn btn-cross" onclick="swipeLeft()">✖</button>
+            <button class="btn btn-star" onclick="toggleShop()">★</button>
+            <button class="btn btn-heart" id="heart-btn" onclick="swipeRight()">❤️</button>
+        </div>
+    </div>
+
+    <div id="shopping-list">
+        <h2 style="text-align: center; margin-bottom: 15px; color: #7b4397;">My Sweet List</h2>
+        <div class="grid-container">
+            <div class="product-card"><img src="IMG-3006.jpg"><h4>Macaron Dream</h4><p>$4.50</p></div>
+            <div class="product-card"><img src="IMG-3007.jpg"><h4>Berry Tart</h4><p>$6.00</p></div>
+            <div class="product-card"><img src="IMG-3009.jpg"><h4>Choco Glaze</h4><p>$5.20</p></div>
+            <div class="product-card"><img src="IMG-3010.jpg"><h4>Velvet Cake</h4><p>$7.50</p></div>
+            <div class="product-card"><img src="IMG-3011.jpg"><h4>Honey Crêpe</h4><p>$5.50</p></div>
+            <div class="product-card"><img src="IMG-3013.jpg"><h4>Iced Donut</h4><p>$3.25</p></div>
+            <div class="product-card"><img src="IMG-3003.jpg"><h4>Fruit Cup</h4><p>$4.90</p></div>
+            <div class="product-card"><img src="IMG-3008.jpg"><h4>Lemon Pie</h4><p>$5.00</p></div>
+            <div class="product-card"><img src="IMG-3012.jpg"><h4>Caramel Swirl</h4><p>$6.50</p></div>
+        </div>
+        <button class="btn-insights" onclick="startPacking()">GET INSIGHTS</button>
+    </div>
+
+    <div id="confirmation-overlay">
+        <div class="box" id="box">
+            <span class="checkmark" id="check">✓</span>
+        </div>
+    </div>
+
+    <script>
+        const swipeImages = ['IMG-3002.jpg', 'IMG-3017.jpg', 'IMG-3016.jpg', 'IMG-3015.jpg', 'IMG-3014.jpg'];
+        const stack = document.getElementById('stack');
+
+        // Initialize Cards
+        swipeImages.forEach(imgSrc => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `<img src="${imgSrc}" alt="dessert">`;
+            stack.appendChild(card);
+        });
+
+        function swipeRight() {
+            const cards = document.querySelectorAll('.card');
+            if (cards.length === 0) return;
+            const topCard = cards[cards.length - 1];
+            
+            // Heart Pulse
+            const heart = document.getElementById('heart-btn');
+            heart.classList.add('heart-pulse');
+            setTimeout(() => heart.classList.remove('heart-pulse'), 400);
+
+            topCard.style.transform = 'translateX(500px) rotate(30deg)';
+            topCard.style.opacity = '0';
+            setTimeout(() => topCard.remove(), 400);
+        }
+
+        function swipeLeft() {
+            const cards = document.querySelectorAll('.card');
+            if (cards.length === 0) return;
+            const topCard = cards[cards.length - 1];
+
+            // Red Flash
+            document.getElementById('body').classList.add('flash-red');
+            setTimeout(() => document.getElementById('body').classList.remove('flash-red'), 400);
+
+            topCard.style.transform = 'translateX(-500px) rotate(-30deg)';
+            topCard.style.opacity = '0';
+            setTimeout(() => topCard.remove(), 400);
+        }
+
+        function toggleShop() {
+            const shop = document.getElementById('shopping-list');
+            const main = document.getElementById('swipe-screen');
+            shop.style.display = 'flex';
+            setTimeout(() => shop.style.transform = 'translate(-50%, -50%) scale(1)', 10);
+            main.style.filter = 'blur(5px)';
+        }
+
+        function startPacking() {
+            const box = document.getElementById('box');
+            const overlay = document.getElementById('confirmation-overlay');
+            const check = document.getElementById('check');
+            
+            document.getElementById('shopping-list').style.display = 'none';
+            overlay.style.display = 'flex';
+
+            // Box animation
+            box.style.transition = "all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275)";
+            setTimeout(() => {
+                box.style.transform = "scale(1)";
+            }, 100);
+
+            // Checkmark and Confetti
+            setTimeout(() => {
+                check.style.display = 'block';
+                createConfetti();
+            }, 800);
+        }
+
+        function createConfetti() {
+            for(let i=0; i<50; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.background = ['#ff6b6b', '#ffd93d', '#6bcbff', '#ff85a2'][Math.floor(Math.random()*4)];
+                conf.style.borderRadius = i % 2 === 0 ? '50%' : '2px';
+                document.body.appendChild(conf);
+
+                const anim = conf.animate([
+                    { transform: 'translateY(0) rotate(0)', opacity: 1 },
+                    { transform: `translateY(100vh) rotate(${Math.random()*360}deg)`, opacity: 0 }
+                ], { duration: 2000 + Math.random()*3000, easing: 'ease-out' });
+
+                anim.onfinish = () => conf.remove();
+            }
+        }
+    </script>
+</body>
+</html>
